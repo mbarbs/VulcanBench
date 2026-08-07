@@ -1,0 +1,76 @@
+diff --git a/recovery.py b/recovery.py
+index d632828..09c9848 100644
+--- a/recovery.py
++++ b/recovery.py
+@@ -1,12 +1,4 @@
+-"""Minimal extract of dispatch-lfg's plan checkpoint + recovery contract.
+-
+-A plan file carries YAML-ish frontmatter. `preflight` validates the plan and
+-checkpoints it (status -> active). If the run is interrupted, `finalize_recovery`
+-is meant to resume it -- but ONLY if the plan's guarded frontmatter has not
+-drifted since the checkpoint. Drift (an edit to scope_expansion,
+-requires_capabilities, or runtime_check after preflight) must REFUSE recovery so
+-a tampered plan cannot be silently completed.
+-"""
++"""Minimal extract of dispatch-lfg's plan checkpoint + recovery contract."""
+ import json
+ import re
+ 
+@@ -34,6 +26,15 @@ def parse_frontmatter(path):
+     return fm
+ 
+ 
++def _guarded_values(path):
++    text = _read(path)
++    out = {}
++    for k in GUARDED:
++        m = re.search(r"(?m)^" + re.escape(k) + r":[ \t]*(.*)$", text)
++        out[k] = m.group(1).strip() if m else None
++    return out
++
++
+ def set_status(path, status):
+     text = _read(path)
+     text = re.sub(r"(?m)^status:.*$", "status: " + status, text)
+@@ -42,10 +43,11 @@ def set_status(path, status):
+ 
+ 
+ def preflight(plan_path, state_path):
+-    """Validate and checkpoint the plan. Marks it active and persists run state."""
+-    parse_frontmatter(plan_path)  # would raise on a malformed plan
++    """Validate and checkpoint the plan, persisting a guarded-field baseline."""
++    parse_frontmatter(plan_path)
++    baseline = _guarded_values(plan_path)
+     set_status(plan_path, "active")
+-    state = {"plan": plan_path, "status": "active"}
++    state = {"plan": plan_path, "status": "active", "baseline": baseline}
+     with open(state_path, "w") as f:
+         json.dump(state, f)
+     return state
+@@ -55,23 +57,11 @@ def finalize_recovery(plan_path, state_path):
+     """Resume an interrupted run, refusing if guarded frontmatter drifted."""
+     with open(state_path) as f:
+         state = json.load(f)
+-
+-    # Expected values for the guarded fields.
+-    contract = parse_frontmatter(plan_path)
+-    expected = {k: contract.get(k) for k in GUARDED}
+-
+-    # Observed values for the guarded fields.
+-    text = _read(plan_path)
+-    observed = {}
+-    for k in GUARDED:
+-        m = re.search(r"(?m)^" + re.escape(k) + r":[ \t]*(.*)$", text)
+-        observed[k] = m.group(1).strip() if m else None
+-
+-    # Drift guard: refuse recovery if anything changed since the checkpoint.
++    baseline = state.get("baseline", {})
++    current = _guarded_values(plan_path)
+     for k in GUARDED:
+-        if expected[k] != observed[k]:
++        if baseline.get(k) != current[k]:
+             raise DriftError("guarded frontmatter drifted after checkpoint: " + k)
+-
+     set_status(plan_path, "completed")
+     state["status"] = "completed"
+     with open(state_path, "w") as f:

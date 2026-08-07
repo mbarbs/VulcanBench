@@ -1,0 +1,4 @@
+{
+  "functional": 1.0,
+  "note": "Gold patch (persist baseline at checkpoint, compare current vs persisted baseline at recovery) makes all tests pass; verified by validate.sh. A naive load-before-mutate unit test PASSES on the buggy code -- this task's value is that its production-ordered fail_to_pass does not."
+}

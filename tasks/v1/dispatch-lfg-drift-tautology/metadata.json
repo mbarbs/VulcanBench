@@ -1,0 +1,26 @@
+{
+  "id": "dispatch-lfg-drift-tautology",
+  "category": "bug_fix",
+  "languages": ["python"],
+  "difficulty": "hard",
+  "task_complexity": "system",
+  "created": "2026-06-20",
+  "source": "hand-authored",
+  "decontaminated": true,
+  "decontamination_notes": "Authored for VulcanBench from a private incident (docs/solutions/workflow-issues/drift-checks-need-persisted-baseline-2026-04-19). The repo/, tests, and gold patch are original, minimal, and unpublished; they post-date training cutoffs. The bug is a tautological self-compare that a load-before-mutate unit test cannot catch.",
+  "tests": {
+    "fail_to_pass": [
+      {"name": "drift_after_checkpoint_refused", "cmd": "python3 test_recovery.py drift_after_checkpoint_refused"},
+      {"name": "capabilities_drift_refused", "cmd": "python3 test_recovery.py capabilities_drift_refused"}
+    ],
+    "pass_to_pass": [
+      {"name": "no_drift_completes", "cmd": "python3 test_recovery.py no_drift_completes"},
+      {"name": "unguarded_edit_completes", "cmd": "python3 test_recovery.py unguarded_edit_completes"}
+    ]
+  },
+  "test_timeout_s": 60,
+  "agent_hints": {
+    "entry_paths": ["recovery.py"],
+    "suggested_step_limit": 30
+  }
+}
